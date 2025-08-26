@@ -1,0 +1,28 @@
+# Ignore node modules (for Node.js / React projects)
+node_modules/
+
+# Ignore build and dist folders
+dist/
+build/
+
+# Ignore logs
+*.log
+logs/
+
+# Ignore environment files
+.env
+.env.local
+.env.*
+
+# Ignore system files
+.DS_Store
+Thumbs.db
+
+# Ignore IDE/editor settings
+.vscode/
+.idea/
+*.swp
+
+# Ignore dependency lock files (optional)
+package-lock.json
+yarn.lock
