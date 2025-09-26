@@ -1,4 +1,3 @@
-// Authentication utility functions
 
 export const getCurrentUser = () => {
   try {

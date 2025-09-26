@@ -1,196 +1,208 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
-const { protect } = require('../middleware/auth');
 const User = require('../models/User');
 
-// Register user or admin
-router.post('/register', async (req, res, next) => {
-  try {
-    const { username, email, password, role } = req.body;
+// Input validation middleware
+const validateRegisterInput = (req, res, next) => {
+  const { username, email, password } = req.body;
+  
+  console.log('Validating input:', { username, email, password: password ? 'provided' : 'missing' });
+  
+  if (!username || !email || !password) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Please provide username, email, and password' 
+    });
+  }
 
-    // Validate role
-    if (role && !['user', 'admin'].includes(role)) {
-      return res.status(400).json({
-        message: 'Invalid role specified'
-      });
-    }
+  // Basic email validation
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Please provide a valid email address' 
+    });
+  }
+
+  // Password validation
+  if (password.length < 6) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Password must be at least 6 characters long' 
+    });
+  }
+
+  next();
+};
+
+// Register user
+router.post('/register', validateRegisterInput, async (req, res) => {
+  try {
+    const { username, email, password } = req.body;
+
+    console.log('Registration attempt:', { username, email });
 
     // Check if user exists
-    let user = await User.findOne({ $or: [{ email }, { username }] });
-    if (user) {
+    const existingUser = await User.findOne({ 
+      $or: [{ email }, { username }] 
+    });
+
+    if (existingUser) {
+      console.log('User already exists:', existingUser.email || existingUser.username);
       return res.status(400).json({ 
+        success: false,
         message: 'User already exists with this email or username' 
       });
     }
 
-    // Create user with specified role or default to 'user'
-    user = await User.create({
+    // Create user
+    const user = await User.create({
       username,
       email,
-      password,
-      role: role || 'user'
+      password
     });
 
-    // Generate JWT token
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    console.log('User created successfully:', { id: user._id, username: user.username, email: user.email });
 
     res.status(201).json({
       success: true,
-      token,
+      message: 'User registered successfully',
       user: {
         id: user._id,
         username: user.username,
-        email: user.email,
-        role: user.role
+        email: user.email
       }
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    console.error('Sign up error:', error);
+    
+    // Handle validation errors
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map(err => err.message);
+      return res.status(400).json({ 
+        success: false,
+        message: messages[0] 
+      });
+    }
+
+    // Handle duplicate key errors
+    if (error.code === 11000) {
+      return res.status(400).json({ 
+        success: false,
+        message: 'Email or username already exists' 
+      });
+    }
+
+    res.status(500).json({ 
+      success: false,
+      message: 'Sign Up failed. Please try again.' 
+    });
   }
 });
 
-// Login user or admin
+// Login user
 router.post('/login', async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, password } = req.body;
 
-    // Validate email & password
+    console.log('Login attempt:', { email });
+
+    // Validate input
     if (!email || !password) {
-      return res.status(400).json({ message: 'Please provide email and password' });
+      return res.status(400).json({ 
+        success: false,
+        message: 'Please provide email and password' 
+      });
     }
 
-    // Find user with matching email and role if specified
-    const query = { email };
-    if (role) {
-      if (!['user', 'admin'].includes(role)) {
-        return res.status(400).json({ message: 'Invalid role specified' });
-      }
-      query.role = role;
-    }
-
-    // Check for user with matching email and role
-    const user = await User.findOne(query);
+    // Check for user
+    const user = await User.findOne({ email });
     if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      console.log('User not found:', email);
+      return res.status(401).json({ 
+        success: false,
+        message: 'Invalid credentials' 
+      });
     }
 
     // Check if password matches
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      console.log('Password mismatch for:', email);
+      return res.status(401).json({ 
+        success: false,
+        message: 'Invalid credentials' 
+      });
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    console.log('Login successful:', { id: user._id, username: user.username, email: user.email });
 
     res.json({
       success: true,
-      token,
+      message: 'Login successful',
       user: {
         id: user._id,
         username: user.username,
-        email: user.email,
-        role: user.role
+        email: user.email
       }
     });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Login failed. Please try again.' 
+    });
   }
 });
 
-// Get current user
-router.get('/me', protect, async (req, res) => {
+// Get user by ID
+router.get('/user/:id', async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
-    res.json({
-      success: true,
-      user: {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        role: user.role
-      }
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Update user details
-router.put('/updatedetails', protect, async (req, res) => {
-  try {
-    const fieldsToUpdate = {
-      username: req.body.username,
-      email: req.body.email
-    };
-
-    const user = await User.findByIdAndUpdate(req.user.id, fieldsToUpdate, {
-      new: true,
-      runValidators: true
-    });
-
+    const user = await User.findById(req.params.id).select('-password');
+    
+    if (!user) {
+      return res.status(404).json({ 
+        success: false,
+        message: 'User not found' 
+      });
+    }
+    
     res.json({
       success: true,
       user: {
         id: user._id,
         username: user.username,
-        email: user.email,
-        role: user.role
+        email: user.email
       }
     });
-  } catch (err) {
-    console.error(err);
-    if (err.name === 'ValidationError') {
-      const messages = Object.values(err.errors).map(error => error.message);
-      return res.status(400).json({ message: messages[0] });
-    }
-    res.status(500).json({ message: 'Server error' });
+  } catch (error) {
+    console.error('Get user error:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Failed to retrieve user' 
+    });
   }
 });
 
-// Update password
-router.put('/updatepassword', protect, async (req, res) => {
+// Get all users (for testing purposes)
+router.get('/users', async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
-
-    // Check current password
-    const isMatch = await user.comparePassword(req.body.currentPassword);
-    if (!isMatch) {
-      return res.status(401).json({ message: 'Current password is incorrect' });
-    }
-
-    user.password = req.body.newPassword;
-    await user.save();
-
-    // Generate new token
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '30d' }
-    );
-
+    const users = await User.find().select('-password');
     res.json({
       success: true,
-      token
+      count: users.length,
+      users: users.map(user => ({
+        id: user._id,
+        username: user.username,
+        email: user.email
+      }))
     });
-  } catch (err) {
-    console.error(err);
-    if (err.name === 'ValidationError') {
-      const messages = Object.values(err.errors).map(error => error.message);
-      return res.status(400).json({ message: messages[0] });
-    }
-    res.status(500).json({ message: 'Server error' });
+  } catch (error) {
+    console.error('Get users error:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Failed to retrieve users' 
+    });
   }
 });
 

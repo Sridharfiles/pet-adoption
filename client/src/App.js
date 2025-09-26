@@ -17,7 +17,6 @@ import Login from './components/Login';
 import Register from './components/Register';
 import ProtectedRoute from './components/ProtectedRoute';
 
-// Create a layout component to wrap Navigation
 const Layout = ({ children }) => (
   <>
     <Navigation />

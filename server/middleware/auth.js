@@ -27,15 +27,3 @@ exports.protect = async (req, res, next) => {
     res.status(500).json({ message: 'Server error' });
   }
 };
-
-// Grant access to specific roles
-exports.authorize = (...roles) => {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({
-        message: `User role ${req.user.role} is not authorized to access this route`
-      });
-    }
-    next();
-  };
-};

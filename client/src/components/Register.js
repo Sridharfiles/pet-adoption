@@ -9,7 +9,6 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'user'
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -20,7 +19,6 @@ const Register = () => {
       ...prevState,
       [name]: value
     }));
-    // Clear error when user starts typing
     setError('');
   };
 
@@ -55,6 +53,11 @@ const Register = () => {
     }
 
     try {
+      console.log('Attempting registration with:', {
+        username: formData.username,
+        email: formData.email
+      });
+
       const response = await fetch('http://localhost:5000/api/auth/register', {
         method: 'POST',
         headers: {
@@ -64,32 +67,51 @@ const Register = () => {
           username: formData.username,
           email: formData.email,
           password: formData.password,
-          role: formData.role
         })
       });
 
-      const data = await response.json();
+      console.log('Response status:', response.status);
+      console.log('Response content-type:', response.headers.get('content-type'));
 
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed');
+      // Check if response is JSON
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const textResponse = await response.text();
+        console.error('Non-JSON response received:', textResponse);
+        throw new Error('Server returned an invalid response. Please check if the server is running correctly.');
       }
 
-      // Registration successful and received token
-      const { token, user } = data;
+      const data = await response.json();
+      console.log('Response data:', data);
+
+      if (data.success) {
+        // Registration successful
+        const { user } = data;
+        
+        // Store user info in localStorage (optional - just for user experience)
+        localStorage.setItem('user', JSON.stringify(user));
+        
+        // Show success message
+        alert('Registration successful! You can now login with your credentials.');
+        
+        // Navigate to login page
+        navigate('/login');
+      } else {
+        // Registration failed
+        throw new Error(data.message || 'Registration failed');
+      }
       
-      // Store token in localStorage
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
-      
-      // Navigate based on role
-      const redirectPath = user.role === 'admin' ? '/admin' : '/dashboard';
-      navigate(redirectPath);
-      
-      // Show success message
-      alert(`Registration successful! Welcome to Pet Adoption Platform. You will be redirected to your ${user.role} dashboard.`);
     } catch (err) {
-      setError(err.message || 'An error occurred during registration');
       console.error('Registration error:', err);
+      
+      // Handle specific error types
+      if (err.name === 'TypeError' && err.message.includes('fetch')) {
+        setError('Unable to connect to server. Please check if the server is running on http://localhost:5000');
+      } else if (err.message.includes('JSON')) {
+        setError('Server error: Invalid response format. Please try again.');
+      } else {
+        setError(err.message || 'An error occurred during registration');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -111,6 +133,7 @@ const Register = () => {
               onChange={handleChange}
               placeholder="Enter your username"
               disabled={isLoading}
+              required
             />
           </div>
           <div className="form-group">
@@ -123,6 +146,7 @@ const Register = () => {
               onChange={handleChange}
               placeholder="Enter your email"
               disabled={isLoading}
+              required
             />
           </div>
           <div className="form-group">
@@ -135,6 +159,8 @@ const Register = () => {
               onChange={handleChange}
               placeholder="Enter your password"
               disabled={isLoading}
+              required
+              minLength={6}
             />
           </div>
           <div className="form-group">
@@ -147,28 +173,15 @@ const Register = () => {
               onChange={handleChange}
               placeholder="Confirm your password"
               disabled={isLoading}
+              required
             />
-          </div>
-          <div className="form-group">
-            <label htmlFor="role">Account Type</label>
-            <select
-              id="role"
-              name="role"
-              value={formData.role}
-              onChange={handleChange}
-              disabled={isLoading}
-              className="role-select"
-            >
-              <option value="user">User</option>
-              <option value="admin">Admin</option>
-            </select>
           </div>
           <button 
             type="submit" 
             className="register-button"
             disabled={isLoading}
           >
-            {isLoading ? 'Registering...' : 'Register'}
+            {isLoading ? 'Sign Uping...' : 'Sign Up'}
           </button>
         </form>
         <p className="login-link">
