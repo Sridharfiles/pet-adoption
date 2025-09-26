@@ -57,7 +57,7 @@
 }
 
 .login-form {
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .form-group {
@@ -80,6 +80,7 @@
   font-size: 1rem;
   transition: all 0.3s ease;
   background: #f8f9fa;
+  box-sizing: border-box;
 }
 
 .form-control:focus {
@@ -140,6 +141,77 @@
   transform: none;
 }
 
+/* Social Login Styles */
+.social-login {
+  margin-bottom: 2rem;
+}
+
+.divider {
+  position: relative;
+  text-align: center;
+  margin: 1rem 0;
+}
+
+.divider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #e1e5e9;
+}
+
+.divider span {
+  background: white;
+  padding: 0 1rem;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.social-buttons {
+  display: flex;
+  gap: 1rem;
+}
+
+.social-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 2px solid #e1e5e9;
+  border-radius: 10px;
+  background: white;
+  color: #333;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.social-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+
+.google-btn:hover {
+  border-color: #4285F4;
+  box-shadow: 0 8px 16px rgba(66, 133, 244, 0.2);
+}
+
+.facebook-btn:hover {
+  border-color: #1877F2;
+  box-shadow: 0 8px 16px rgba(24, 119, 242, 0.2);
+}
+
+.social-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
 .login-footer {
   text-align: center;
   padding-top: 2rem;
@@ -184,5 +256,13 @@
   
   .login-header h1 {
     font-size: 2rem;
+  }
+  
+  .social-buttons {
+    flex-direction: column;
+  }
+  
+  .social-btn {
+    width: 100%;
   }
 }
